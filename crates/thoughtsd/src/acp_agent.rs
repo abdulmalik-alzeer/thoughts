@@ -27,6 +27,9 @@ pub async fn adapter_command(state: &AppState, program: Program, entry: &Path) -
         Program::Claude => {
             let bin = crate::claude::binary(state).await.ok_or_else(|| anyhow::anyhow!("Claude Code CLI not found"))?;
             c.env("CLAUDE_CODE_EXECUTABLE", bin);
+            // With it the adapter builds an SDK `settings` option, which would take the place of the
+            // chat's rules file (`claude_options`).
+            c.env_remove("CLAUDE_MODEL_CONFIG");
             crate::claude::provider_env(state).await?.apply(&mut c);
         }
         Program::Codex => {
@@ -180,7 +183,11 @@ pub fn claude_options(s: &ChatSpec) -> Value {
         "allowDangerouslySkipPermissions": bypass,
         "promptSuggestions": false,
     });
-    if let Some(r) = &s.rules { o["settings"] = json!(r); }
+    // The rules file goes to Claude Code by its path, as the `--settings` flag, never as the SDK's
+    // `settings` option: given that, the adapter reads the file and the SDK writes its whole text onto
+    // Claude Code's command line, which the rules outgrow (Windows refuses one past 32,767 characters:
+    // `spawn ENAMETOOLONG`), and which every account on this computer can read.
+    if let Some(r) = &s.rules { o["extraArgs"] = json!({"settings": r}); }
     if let Some(b) = s.budget.filter(|b| b.is_finite() && *b > 0.0) { o["maxBudgetUsd"] = json!(b); }
     if let Some(m) = s.model.as_ref().filter(|m| !m.is_empty()) { o["model"] = json!(m); }
     if let Some(e) = s.effort.as_ref().filter(|e| !e.is_empty()) { o["effort"] = json!(e); }

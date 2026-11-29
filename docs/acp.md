@@ -25,8 +25,9 @@ The daemon speaks ACP (agentclientprotocol.com) to the official adapters over th
   (`claude --help`, Codex's catalog) are served.
 - **Runs**: ordinary Claude Code chats (kind `chat`) run over ACP once the adapter is installed
   (`claude::start_acp_chat`; `ai.classicChats` keeps the command line). Every guard of the
-  command-line path travels: the rules file (deny/allow/ask rules + the `shell_guard` hooks) as the
-  SDK `settings`, the app's notes appended to Claude Code's system prompt, the spending limit,
+  command-line path travels: the rules file (deny/allow/ask rules + the `shell_guard` hooks) by its
+  path as the `--settings` flag (`extraArgs`; as the SDK `settings` option the adapter would read it
+  and put its whole text on the command line, past Windows' 32,767-character limit), the app's notes appended to Claude Code's system prompt, the spending limit,
   `allowDangerouslySkipPermissions` only for a confirmed bypass, the profile's flag guards
   (`settingSources` for `--setting-sources`; `strictMcpConfig` + no servers + `disallowedTools: mcp__*`
   for `--strict-mcp-config`; a profile needing `--restricted` stays on the command line,
