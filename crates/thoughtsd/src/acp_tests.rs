@@ -229,7 +229,8 @@ async fn a_chat_turn_runs_over_acp_with_a_fake_agent() {
     let new = lines.iter().find(|l| l["method"] == "session/new").unwrap();
     let o = &new["params"]["_meta"]["claudeCode"]["options"];
     // The rules file, the notes on top of Claude Code's prompt, the limit, and no bypass.
-    assert_eq!(o["settings"], json!(dir.join("rules.json")));
+    assert_eq!(o["extraArgs"]["settings"], json!(dir.join("rules.json")));
+    assert!(o.get("settings").is_none(), "the rules travel by path, never as text the SDK puts on the command line");
     assert_eq!(o["systemPrompt"]["append"], "app notes");
     assert_eq!(o["allowDangerouslySkipPermissions"], false);
     assert_eq!(o["maxBudgetUsd"], 2.0);
