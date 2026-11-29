@@ -1,5 +1,18 @@
 # What's new in Thoughts
 
+## 0.7.6
+
+One fix, for chats on Windows. Nothing changes on the Mac.
+
+### Fixed
+- **Chats that would not start on Windows: "Internal error: spawn ENAMETOOLONG".** Once the rules file of a chat grew past about 32 KB, every ordinary Claude Code chat failed before its first answer. Thoughts handed the rules to Claude Code in a way that put their whole text on its command line, and Windows refuses a command line that long. The rules file is now handed over by its path, as chats on the command-line path always did. The same rules apply as before. Their text is also no longer on a command line that other accounts on the computer can read. Thanks to kalody234, who found and fixed it.
+
+### Changed
+- For people who set `CLAUDE_MODEL_CONFIG` themselves: Thoughts no longer passes it on to the Claude Code adapter, because with it the adapter would replace the chat's rules file.
+
+### Before you rely on it
+- The fix was checked by its author on Windows with a 123 KB rules file, and by the automatic tests on macOS, Linux and Windows. Nobody has started a real chat with this version on the release Mac.
+
 ## 0.7.5
 
 The first release with a Windows installer. Nothing changes on the Mac.
