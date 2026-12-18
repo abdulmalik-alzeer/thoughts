@@ -7,5 +7,7 @@ import { reportError } from '../lib/crash';
 
 window.addEventListener('error', (e) => reportError('capture', e.error ?? e.message));
 window.addEventListener('unhandledrejection', (e) => reportError('capture', e.reason));
+// The system's right-click menu never opens in the app's windows (round 0.7.7); this small box has no menu of its own.
+window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 mount(Capture, { target: document.getElementById('capture')! });

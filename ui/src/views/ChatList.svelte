@@ -8,6 +8,7 @@
   import { tip } from '../lib/shortcuts';
   import { failed } from '../lib/errors';
   import { confirmDialog } from '../lib/dialog.svelte';
+  import { openChatMenu } from './chat/chatMenu';
   import { t, tn, ago, fmtDate, fmtNum } from '../lib/i18n';
   import { fold } from '../lib/CommandPalette.svelte';
   import Icon from '../lib/Icon.svelte';
@@ -128,7 +129,8 @@
 </script>
 
     {#snippet card(c: any)}
-      <div class="card item" class:sel={picked.has(c.id)}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="card item" class:sel={picked.has(c.id)} oncontextmenu={(e) => { if (!selecting) openChatMenu(e, c); }}>
         {#if selecting}<input type="checkbox" class="pick" checked={picked.has(c.id)} onchange={() => toggle(c.id)} aria-label={t('chatb.selectChat', { title: c.title })} />{/if}
         <button class="open" onclick={() => (selecting ? toggle(c.id) : go({ kind: 'chat', id: c.id }))}>
           <div class="row">

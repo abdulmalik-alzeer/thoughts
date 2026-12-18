@@ -1,5 +1,24 @@
 # What's new in Thoughts
 
+## 0.7.7
+
+Right-click menus of the app's own everywhere, and a sign-in that expired is now noticed.
+
+### New
+- **Right-click a chat for its actions.** In the sidebar and on the Chats page, a right-click on a chat opens a menu: open it (also in its own window), rename, pin, archive, save it as a Markdown file, copy it to share, and delete. Nothing needs the chat opened first. A chat that is still being answered cannot be deleted from the menu.
+- **Choose a sidebar icon straight from the menu.** Right-click a page in the sidebar and choose "Change icon": the icons open right there, and a click sets one. "Usual icon" puts the app's own back. Hiding a page and "Open the app on this page" are in the same menu as before.
+- **The app's own menu for text.** A right-click in a field offers Cut, Copy, Paste and Select all; on selected words of a page, Copy; on a web link, Copy link. A password field offers no Cut or Copy.
+
+### Changed
+- **The system's right-click menu no longer opens anywhere in the app**, the quick capture box included. Where the app has nothing to offer, a right-click does nothing.
+
+### Fixed
+- **An expired Claude sign-in was shown as a plain error.** When Claude Code answered "Authentication required" or "OAuth session expired and could not be refreshed", the chat only said the assistant had stopped. Thoughts now recognises it: the bar at the top of the window says the sign-in has expired and offers "Sign in", which opens Claude's own sign-in in your browser with no terminal to type in, and the failed message offers the same.
+
+### Before you rely on it
+- The menus were tried in a browser against a throwaway library: the chat menu, archiving from it, the icon choice, and Cut and Select all in the message box. They were not tried in the packaged app's own window, in Arabic, or on Windows. Paste from the menu asks the system for what you copied, and the system may show its own small "Paste" question first.
+- The sign-in fix is covered by a test with the two messages above. Nobody let a sign-in expire again to watch the bar appear.
+
 ## 0.7.6
 
 One fix, for chats on Windows. Nothing changes on the Mac.

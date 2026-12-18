@@ -46,7 +46,10 @@
   import SidebarEdit from './views/SidebarEdit.svelte';
   import { layoutNav } from './lib/navLayout';
   import NavMenu, { type MenuItem } from './lib/NavMenu.svelte';
-  import { canHide, canRestyle, isStart, setHidden, setStart, emptyNav } from './lib/navEdit';
+  import { menu, openMenu, closeMenu } from './lib/menu.svelte';
+  import { textMenu } from './lib/textMenu';
+  import { openChatMenu } from './views/chat/chatMenu';
+  import { canHide, canRestyle, isStart, setHidden, setIcon, setStart, emptyNav, guards } from './lib/navEdit';
   import { quickNav } from './lib/navQuick.svelte';
   import { pageSwap } from './lib/pages.svelte';
   import Reorganize from './views/Reorganize.svelte';
@@ -711,7 +714,6 @@
   // right-click on an entry: that menu renames or re-icons (the editor opens on that entry), hides,
   // or makes the entry the page the app opens on. Not in safe mode or a second window, as before.
   let navFirst = $state<{ id: string; act: 'rename' | 'icon' } | null>(null);
-  let navMenu = $state.raw<{ x: number; y: number; label: string; items: MenuItem[]; run: (id: string) => void } | null>(null);
   function editNav(first: { id: string; act: 'rename' | 'icon' } | null = null) { if (railed) toggleSidebar(); navFirst = first; editingNav = true; }
   function onNavMenu(e: MouseEvent) {
     if (app.safeMode || secondary || editingNav) return;
@@ -724,12 +726,41 @@
     if (it) items.push({ id: 'start', label: t('sb72.m.start'), checked: isStart(nav, it) || (it.id === 'home' && !nav.start), sep: items.length > 0 });
     if (it && canHide(it, full)) items.push({ id: 'hide', label: t('sb72.m.hide'), icon: 'eyeOff' });
     items.push({ id: 'edit', label: t('sb72.m.edit'), icon: 'grip', sep: items.length > 0 });
-    navMenu = { x: e.clientX, y: e.clientY, label: it ? t('sb72.menu', { name: it.label }) : t('sb72.menuPlain'), items, run: (pick) => {
+    openMenu(e, { label: it ? t('sb72.menu', { name: it.label }) : t('sb72.menuPlain'), items, run: (pick) => {
       if (pick === 'edit' || !it) editNav();
-      else if (pick === 'rename' || pick === 'icon') editNav({ id: it.id, act: pick });
+      else if (pick === 'rename') editNav({ id: it.id, act: pick });
+      else if (pick === 'icon') pickNavIcon(e, it);
       else if (pick === 'hide') void quickNav(setHidden(nav, it, true, full), t('sb72.t.hidden', { name: it.label }));
       else if (pick === 'start') { const on = !isStart(nav, it) && it.id !== 'home'; void quickNav(setStart(nav, on ? it : null, full), t('sb72.t.start', { name: on ? it.label : navLabel('home') })); }
-    } };
+    } });
+  }
+  // "Change icon" (round 0.7.7): the icons to choose from open right there, as a second menu at the
+  // same place; a pick is saved at once, like hiding. The editor still has the same choice.
+  function pickNavIcon(at: MouseEvent, it: (typeof allNavItems)[number]) {
+    const full = fullAccessOn(), nav = ($state.snapshot(app.nav) as typeof app.nav) ?? emptyNav();
+    const now = nav.icons?.[it.id] ?? (it.alias ? nav.icons?.[it.alias] : undefined) ?? '';
+    const name = (ic: string) => (t('sbe.ic.' + ic) !== 'sbe.ic.' + ic ? t('sbe.ic.' + ic) : ic);
+    openMenu(at, { label: t('sb72.icons', { name: it.label }), grid: guards(full).icons.map((ic) => ({ id: 'i:' + ic, icon: ic, label: name(ic), pressed: now === ic })),
+      items: [{ id: 'usual', label: t('sbe.iconUsual'), checked: !now }, { id: 'edit', label: t('sb72.m.edit'), icon: 'grip', sep: true }], run: (pick) => {
+        if (pick === 'edit') editNav({ id: it.id, act: 'icon' });
+        else if (pick === 'usual') void quickNav(setIcon(nav, it, '', full), t('ctx.icon.usual', { name: it.label }));
+        else void quickNav(setIcon(nav, it, pick.slice(2), full), t('ctx.icon.set', { name: it.label }));
+      } });
+  }
+  // A right-click on a chat in the sidebar: its own actions (views/chat/chatMenu.ts).
+  function onChatMenu(e: MouseEvent) {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-chat]')?.dataset.chat;
+    const c = id ? app.chats.find((x: any) => x.id === id) : undefined;
+    if (c) openChatMenu(e, c as any);
+  }
+  // Every other right-click (round 0.7.7): the system's menu never opens. Text gets the app's own
+  // Cut, Copy, Paste and Select all; where there is nothing to offer, nothing opens. A menu that a
+  // part of the window opened itself has already claimed the click (`defaultPrevented`).
+  function onAnyMenu(e: MouseEvent) {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    const m = textMenu(e.target, (k) => t(k), (msg) => toast(msg, { kind: 'error' }));
+    if (m) openMenu(e, m); else closeMenu();
   }
 
   // ---------- focus and announcement on navigation ----------
@@ -817,7 +848,7 @@
   });
 </script>
 
-<svelte:window onclick={guardLinks} onauxclick={guardLinks} onkeydown={onKey} onfocus={onFocus} onresize={measure}
+<svelte:window onclick={guardLinks} onauxclick={guardLinks} oncontextmenu={onAnyMenu} onkeydown={onKey} onfocus={onFocus} onresize={measure}
   onmouseover={tipFor} onfocusin={tipFor} onfocusout={() => (linkTip = '')} />
 <Dialogs />
 <SyncConflict />
@@ -936,14 +967,15 @@
         </div>
       {/if}
 
-      <div class="chats scroll">
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="chats scroll" oncontextmenu={onChatMenu}>
         <div class="row sect"><h2 class="grow">{t('chats')}</h2><button class="iconbtn" aria-label={t('newChat')} title={tip(t('newChat'), 'chat.new')} onclick={() => command('chat.new')}><Icon name="plus" size={15} /></button></div>
         {#if !app.chats.length}<p class="muted empty">{t('noChats')}</p>{/if}
         {#each [...groups.entries()] as [pid, list]}
           {@const proj = projects.find((p) => p.id === pid)}
           <div class="group" dir="auto">{pid ? (proj?.name ?? t('shell.project')) : t('library')}</div>
           {#each list as c (c.id)}
-            <button class="chat" class:active={app.view.id === c.id} aria-current={app.view.id === c.id ? 'page' : undefined} title={c.title} onclick={() => go({ kind: 'chat', id: c.id })}>
+            <button class="chat" data-chat={c.id} class:active={app.view.id === c.id} aria-current={app.view.id === c.id ? 'page' : undefined} title={c.title} onclick={() => go({ kind: 'chat', id: c.id })}>
               <span class="dot" class:run={c.running} class:unw={!c.running && c.unwrapped} class:ask={needsYou(c.id)} title={dotLabel(c) || undefined}></span>
               <span class="grow ell" dir="auto">{c.title}</span>
               {#if c.pinned}<span class="cut" title={t('chatb.pinned')}><Icon name="pin" size={12} /><span class="sr-only">({t('chatb.pinned')})</span></span>{/if}
@@ -956,7 +988,7 @@
         {#if system.length}
           <div class="group">{t('shell.system')}</div>
           {#each system as c (c.id)}
-            <button class="chat" class:active={app.view.id === c.id} aria-current={app.view.id === c.id ? 'page' : undefined} title={c.title} onclick={() => go({ kind: 'chat', id: c.id })}>
+            <button class="chat" data-chat={c.id} class:active={app.view.id === c.id} aria-current={app.view.id === c.id ? 'page' : undefined} title={c.title} onclick={() => go({ kind: 'chat', id: c.id })}>
               <span class="dot" class:run={c.running} class:ask={needsYou(c.id)} title={dotLabel(c) || undefined}></span><span class="grow ell muted" dir="auto">{c.title}</span>
               {#if dotLabel(c)}<span class="sr-only">({dotLabel(c)})</span>{/if}
             </button>
@@ -1122,7 +1154,7 @@
 
 <ImageViewer />
 <Toasts />
-{#if navMenu}<NavMenu x={navMenu.x} y={navMenu.y} label={navMenu.label} items={navMenu.items} pick={navMenu.run} close={() => (navMenu = null)} />{/if}
+{#if menu.open}{#key menu.open}<NavMenu x={menu.open.x} y={menu.open.y} label={menu.open.label} items={menu.open.items} grid={menu.open.grid} pick={menu.open.run} close={closeMenu} />{/key}{/if}
 {#if linkTip}<div class="linktip no-print" aria-hidden="true" dir="ltr">{linkTip}</div>{/if}
 
 <style>

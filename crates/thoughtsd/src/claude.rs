@@ -239,7 +239,9 @@ pub async fn status(state: &AppState) -> Value {
 pub fn is_auth_failure(text: &str) -> bool {
     let t = text.to_lowercase();
     ["not logged in", "please run /login", "run /login", "invalid api key", "invalid x-api-key", "authentication_error",
-     "authentication_failed", "oauth token", "invalid bearer token", "invalid authentication credentials"].iter().any(|k| t.contains(k))
+     "authentication_failed", "oauth token", "invalid bearer token", "invalid authentication credentials",
+     // What Claude Code says over ACP when the stored sign-in can no longer be renewed (seen with 2.1.295).
+     "authentication required", "failed to authenticate", "oauth session"].iter().any(|k| t.contains(k))
 }
 
 /// Who answers the assistant's requests, as set up under Settings › Assistant.
@@ -3083,6 +3085,7 @@ pub(crate) mod tests {
     #[test]
     fn sign_in_failures_are_told_apart_from_other_errors() {
         for auth in ["Invalid API key · Please run /login", "Not logged in · Please run /login", "OAuth token has expired. Please run /login",
+                     "Authentication required", "Failed to authenticate: OAuth session expired and could not be refreshed",
                      r#"API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#] {
             assert!(is_auth_failure(auth), "{auth}");
         }
